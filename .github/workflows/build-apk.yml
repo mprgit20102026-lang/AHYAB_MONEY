@@ -1,0 +1,1321 @@
+name: Build AHYAB_MONEY APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK Licenses
+        run: yes | sdkmanager --licenses || true
+
+      - name: Generate AHYAB_MONEY Stage 1 Project
+        shell: bash
+        run: |
+          mkdir -p app/src/main/java/com/ahyabmoney/app/core/config
+          mkdir -p app/src/main/java/com/ahyabmoney/app/core/money
+          mkdir -p app/src/main/java/com/ahyabmoney/app/core/security
+          mkdir -p app/src/main/java/com/ahyabmoney/app/core/audio
+          mkdir -p app/src/main/java/com/ahyabmoney/app/data/local/entity
+          mkdir -p app/src/main/java/com/ahyabmoney/app/data/local/dao
+          mkdir -p app/src/main/java/com/ahyabmoney/app/data/repository
+          mkdir -p app/src/main/java/com/ahyabmoney/app/ui/theme
+          mkdir -p app/src/main/java/com/ahyabmoney/app/ui/splash
+          mkdir -p app/src/main/java/com/ahyabmoney/app/ui/auth
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/xml
+          mkdir -p app/src/test/java/com/ahyabmoney/app
+          mkdir -p app/schemas
+
+          cat << 'EOF' > settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google {
+                      content {
+                          includeGroupByRegex("com\\.android.*")
+                          includeGroupByRegex("com\\.google.*")
+                          includeGroupByRegex("androidx.*")
+                      }
+                  }
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "AHYAB_MONEY"
+          include(":app")
+          EOF
+
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx3072m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          android.nonTransitiveRClass=true
+          EOF
+
+          cat << 'EOF' > build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.7.2" apply false
+              id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+              id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
+              id("com.google.devtools.ksp") version "2.0.21-1.0.27" apply false
+          }
+          EOF
+
+          cat << 'EOF' > app/proguard-rules.pro
+          -keep class com.ahyabmoney.app.data.local.entity.** { *; }
+          -keep class com.ahyabmoney.app.core.config.** { *; }
+          EOF
+
+          cat << 'EOF' > app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+              id("org.jetbrains.kotlin.plugin.compose")
+              id("com.google.devtools.ksp")
+          }
+
+          android {
+              namespace = "com.ahyabmoney.app"
+              compileSdk = 35
+              defaultConfig {
+                  applicationId = "com.ahyabmoney.app"
+                  minSdk = 26
+                  targetSdk = 35
+                  versionCode = 1
+                  versionName = "1.0.0"
+                  testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+                  vectorDrawables { useSupportLibrary = true }
+              }
+              buildTypes {
+                  release {
+                      isMinifyEnabled = true
+                      isShrinkResources = true
+                      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+                  }
+                  debug { isMinifyEnabled = false }
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = "17" }
+              buildFeatures {
+                  compose = true
+                  buildConfig = true
+              }
+              packaging {
+                  resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+              }
+          }
+
+          ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+
+          dependencies {
+              val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
+              implementation(composeBom)
+              androidTestImplementation(composeBom)
+              implementation("androidx.core:core-ktx:1.15.0")
+              implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+              implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+              implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+              implementation("androidx.lifecycle:lifecycle-process:2.8.7")
+              implementation("androidx.activity:activity-compose:1.9.3")
+              implementation("androidx.compose.ui:ui")
+              implementation("androidx.compose.ui:ui-graphics")
+              implementation("androidx.compose.ui:ui-tooling-preview")
+              implementation("androidx.compose.material3:material3")
+              implementation("androidx.compose.material:material-icons-extended")
+              implementation("androidx.navigation:navigation-compose:2.8.4")
+              implementation("androidx.room:room-runtime:2.6.1")
+              implementation("androidx.room:room-ktx:2.6.1")
+              ksp("androidx.room:room-compiler:2.6.1")
+              implementation("androidx.datastore:datastore-preferences:1.1.1")
+              implementation("androidx.work:work-runtime-ktx:2.10.0")
+              implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+              implementation("io.coil-kt:coil-compose:2.7.0")
+              implementation("androidx.camera:camera-camera2:1.4.0")
+              implementation("androidx.camera:camera-lifecycle:1.4.0")
+              implementation("androidx.camera:camera-view:1.4.0")
+              implementation("com.google.mlkit:text-recognition:16.0.1")
+              implementation("androidx.print:print:1.0.0")
+              testImplementation("junit:junit:4.13.2")
+              testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+              xmlns:tools="http://schemas.android.com/tools">
+              <uses-feature android:name="android.hardware.camera" android:required="false" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" tools:ignore="ScopedStorage" />
+              <application
+                  android:name=".AhyabMoneyApplication"
+                  android:allowBackup="false"
+                  android:icon="@android:drawable/sym_def_app_icon"
+                  android:label="@string/app_name"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.AhyabMoney"
+                  tools:targetApi="35">
+                  <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+                  <provider
+                      android:name="androidx.core.content.FileProvider"
+                      android:authorities="${applicationId}.fileprovider"
+                      android:exported="false"
+                      android:grantUriPermissions="true">
+                      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
+                  </provider>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/xml/file_paths.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <paths>
+              <files-path name="reports" path="reports/" />
+              <files-path name="exports" path="exports/" />
+              <cache-path name="shared_cache" path="shared/" />
+          </paths>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">AHYAB_MONEY</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/themes.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="Theme.AhyabMoney" parent="android:Theme.Material.NoActionBar">
+                  <item name="android:statusBarColor">@android:color/black</item>
+                  <item name="android:navigationBarColor">@android:color/black</item>
+              </style>
+          </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/ahyabmoney/app/core/config/AppConfig.kt
+          package com.ahyabmoney.app.core.config
+
+          object AppConfig {
+              const val APP_NAME = "AHYAB_MONEY"
+              const val APP_VERSION = "1.0.0"
+              const val LAUNCH_DATE = "11-11-2026"
+              const val LAST_UPDATED = "11-12-2026"
+              const val EXACT_USERNAME_LENGTH = 6
+              const val EXACT_PASSWORD_LENGTH = 4
+              const val MAX_FAILED_LOGIN_ATTEMPTS = 5
+              const val BASE_LOCKOUT_SECONDS = 60L
+              const val DEFAULT_AUTO_LOGOUT_MINUTES = 10
+              const val DEFAULT_SYP_PER_USD = "14000"
+              const val DEFAULT_SYP_PER_EUR = "15000"
+
+              data class DeveloperProfile(
+                  val fullName: String = "محمد أهيب النقشبندي",
+                  val birthDate: String = "11-3-2011",
+                  val origin: String = "سريجة",
+                  val location: String = "داريا البلد، دمشق، سوريا",
+                  val showBirthDatePublicly: Boolean = true,
+                  val showExactLocationPublicly: Boolean = true
+              )
+              val developerProfile = DeveloperProfile()
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/ahyabmoney/app/core/money/Currency.kt
+          package com.ahyabmoney.app.core.money
+
+          import java.math.BigDecimal
+
+          enum class Currency(val code: String, val arabicName: String, val symbol: String, val decimalPlaces: Int) {
+              SYP("SYP", "الليرة السورية", "ل.س", 0),
+              USD("USD", "الدولار الأمريكي", "$", 2),
+              EUR("EUR", "اليورو", "€", 2);
+              companion object {
+                  fun fromCode(code: String): Currency = entries.firstOrNull { it.code.equals(code, true) } ?: SYP
+              }
+          }
+
+          data class ExchangeRates(val sypPerUsd: BigDecimal, val sypPerEur: BigDecimal)
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/ahyabmoney/app/core/money/MoneyMath.kt
+          package com.ahyabmoney.app.core.money
+
+          import java.math.BigDecimal
+          import java.math.RoundingMode
+          import java.text.DecimalFormat
+          import java.text.DecimalFormatSymbols
+          import java.util.Locale
+
+          object MoneyMath {
+              private const val CALC_SCALE = 8
+              fun parse(value: String): BigDecimal {
+                  val cleaned = value.trim().replace(",", "").replace("٬", "").replace("٫", ".")
+                  return if (cleaned.isEmpty()) BigDecimal.ZERO else cleaned.toBigDecimalOrNull() ?: BigDecimal.ZERO
+              }
+              fun toStorageString(amount: BigDecimal): String = amount.stripTrailingZeros().toPlainString()
+              fun toSyp(amount: BigDecimal, fromCurrency: Currency, rates: ExchangeRates): BigDecimal = when (fromCurrency) {
+                  Currency.SYP -> amount.setScale(2, RoundingMode.HALF_UP)
+                  Currency.USD -> amount.multiply(rates.sypPerUsd).setScale(2, RoundingMode.HALF_UP)
+                  Currency.EUR -> amount.multiply(rates.sypPerEur).setScale(2, RoundingMode.HALF_UP)
+              }
+              fun convert(amount: BigDecimal, from: Currency, to: Currency, rates: ExchangeRates): BigDecimal {
+                  if (from == to) return amount.setScale(to.decimalPlaces, RoundingMode.HALF_UP)
+                  require(rates.sypPerUsd > BigDecimal.ZERO && rates.sypPerEur > BigDecimal.ZERO) { "أسعار الصرف غير صالحة" }
+                  val syp = when (from) { Currency.SYP -> amount; Currency.USD -> amount.multiply(rates.sypPerUsd); Currency.EUR -> amount.multiply(rates.sypPerEur) }
+                  val res = when (to) { Currency.SYP -> syp; Currency.USD -> syp.divide(rates.sypPerUsd, CALC_SCALE, RoundingMode.HALF_UP); Currency.EUR -> syp.divide(rates.sypPerEur, CALC_SCALE, RoundingMode.HALF_UP) }
+                  return res.setScale(to.decimalPlaces, RoundingMode.HALF_UP)
+              }
+              fun convertToAll(amount: BigDecimal, from: Currency, rates: ExchangeRates): Map<Currency, BigDecimal> =
+                  mapOf(Currency.SYP to convert(amount, from, Currency.SYP, rates), Currency.USD to convert(amount, from, Currency.USD, rates), Currency.EUR to convert(amount, from, Currency.EUR, rates))
+              fun sumInTargetCurrency(items: List<Triple<BigDecimal, Currency, ExchangeRates>>, targetCurrency: Currency, currentRates: ExchangeRates): BigDecimal {
+                  val totalSyp = items.fold(BigDecimal.ZERO) { acc, (amt, cur, oldRates) -> acc + toSyp(amt, cur, oldRates) }
+                  return convert(totalSyp, Currency.SYP, targetCurrency, currentRates)
+              }
+              fun format(amount: BigDecimal, currency: Currency, includeSymbol: Boolean = true): String {
+                  val symbols = DecimalFormatSymbols(Locale.US).apply { groupingSeparator = ','; decimalSeparator = '.' }
+                  val pattern = if (currency.decimalPlaces == 0) "#,##0" else "#,##0.00"
+                  val num = DecimalFormat(pattern, symbols).format(amount.setScale(currency.decimalPlaces, RoundingMode.HALF_UP))
+                  return if (includeSymbol) "$num ${currency.symbol}" else num
+              }
+              fun percentage(part: BigDecimal, whole: BigDecimal): Float =
+                  if (whole <= BigDecimal.ZERO) 0f else part.multiply(BigDecimal(100)).divide(whole, 2, RoundingMode.HALF_UP).toFloat().coerceIn(0f, 100f)
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/ahyabmoney/app/core/security/SecurityManager.kt
+          package com.ahyabmoney.app.core.security
+
+          import android.util.Base64
+          import com.ahyabmoney.app.core.config.AppConfig
+          import java.security.MessageDigest
+          import java.security.SecureRandom
+          import javax.crypto.Cipher
+          import javax.crypto.SecretKeyFactory
+          import javax.crypto.spec.GCMParameterSpec
+          import javax.crypto.spec.PBEKeySpec
+          import javax.crypto.spec.SecretKeySpec
+          import kotlin.math.pow
+
+          object SecurityManager {
+              private const val PBKDF2_ALGORITHM = "PBKDF2WithHmacSHA256"
+              private const val PBKDF2_ITERATIONS = 120_000
+              private const val HASH_KEY_LENGTH_BITS = 256
+              private const val SALT_BYTES = 16
+              private const val GCM_IV_LENGTH = 12
+              private const val GCM_TAG_LENGTH_BITS = 128
+              private val secureRandom = SecureRandom()
+
+              data class ValidationResult(val isValid: Boolean, val errorMessage: String? = null)
+              data class HashedPassword(val hashBase64: String, val saltBase64: String)
+
+              fun validateUsername(username: String): ValidationResult {
+                  val trimmed = username.trim()
+                  if (trimmed.any { it.isWhitespace() }) return ValidationResult(false, "اسم المستخدم لا يجب أن يحتوي على مسافات")
+                  if (trimmed.length != AppConfig.EXACT_USERNAME_LENGTH) return ValidationResult(false, "يجب أن يتكون اسم المستخدم من ${AppConfig.EXACT_USERNAME_LENGTH} أحرف بالضبط")
+                  return ValidationResult(true)
+              }
+
+              fun validatePassword(password: String): ValidationResult {
+                  if (password.any { it.isWhitespace() }) return ValidationResult(false, "كلمة المرور لا يجب أن تحتوي على مسافات")
+                  if (password.length != AppConfig.EXACT_PASSWORD_LENGTH) return ValidationResult(false, "يجب أن تتكون كلمة المرور من ${AppConfig.EXACT_PASSWORD_LENGTH} أحرف بالضبط")
+                  return ValidationResult(true)
+              }
+
+              fun hashPassword(password: String): HashedPassword {
+                  val salt = ByteArray(SALT_BYTES).also { secureRandom.nextBytes(it) }
+                  val hash = pbkdf2(password.toCharArray(), salt)
+                  return HashedPassword(Base64.encodeToString(hash, Base64.NO_WRAP), Base64.encodeToString(salt, Base64.NO_WRAP))
+              }
+
+              fun verifyPassword(password: String, expectedHashBase64: String, saltBase64: String): Boolean {
+                  val salt = Base64.decode(saltBase64, Base64.NO_WRAP)
+                  val expectedHash = Base64.decode(expectedHashBase64, Base64.NO_WRAP)
+                  return MessageDigest.isEqual(pbkdf2(password.toCharArray(), salt), expectedHash)
+              }
+
+              private fun pbkdf2(chars: CharArray, salt: ByteArray): ByteArray {
+                  val spec = PBEKeySpec(chars, salt, PBKDF2_ITERATIONS, HASH_KEY_LENGTH_BITS)
+                  return try { SecretKeyFactory.getInstance(PBKDF2_ALGORITHM).generateSecret(spec).encoded } finally { spec.clearPassword() }
+              }
+
+              fun calculateLockoutDurationMillis(failedAttempts: Int): Long {
+                  if (failedAttempts < AppConfig.MAX_FAILED_LOGIN_ATTEMPTS) return 0L
+                  val exp = (failedAttempts - AppConfig.MAX_FAILED_LOGIN_ATTEMPTS).coerceAtMost(5)
+                  return AppConfig.BASE_LOCKOUT_SECONDS * (2.0.pow(exp).toLong()) * 1000L
+              }
+
+              fun encryptBytes(plainBytes: ByteArray, secretPassphrase: String): ByteArray {
+                  val salt = ByteArray(SALT_BYTES).also { secureRandom.nextBytes(it) }
+                  val iv = ByteArray(GCM_IV_LENGTH).also { secureRandom.nextBytes(it) }
+                  val keySpec = SecretKeySpec(pbkdf2(secretPassphrase.toCharArray(), salt), "AES")
+                  val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                  cipher.init(Cipher.ENCRYPT_MODE, keySpec, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
+                  return salt + iv + cipher.doFinal(plainBytes)
+              }
+
+              fun decryptBytes(encryptedPayload: ByteArray, secretPassphrase: String): ByteArray {
+                  require(encryptedPayload.size > SALT_BYTES + GCM_IV_LENGTH) { "بيانات مشفرة غير صالحة" }
+                  val salt = encryptedPayload.copyOfRange(0, SALT_BYTES)
+                  val iv = encryptedPayload.copyOfRange(SALT_BYTES, SALT_BYTES + GCM_IV_LENGTH)
+                  val cipherBytes = encryptedPayload.copyOfRange(SALT_BYTES + GCM_IV_LENGTH, encryptedPayload.size)
+                  val keySpec = SecretKeySpec(pbkdf2(secretPassphrase.toCharArray(), salt), "AES")
+                  val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                  cipher.init(Cipher.DECRYPT_MODE, keySpec, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
+                  return cipher.doFinal(cipherBytes)
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/ahyabmoney/app/core/audio/IntroSoundPlayer.kt
+          package com.ahyabmoney.app.core.audio
+
+          import android.content.Context
+          import android.media.AudioAttributes
+          import android.media.AudioFormat
+          import android.media.AudioManager
+          import android.media.AudioTrack
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.withContext
+          import kotlin.math.PI
+          import kotlin.math.exp
+          import kotlin.math.sin
+
+          object IntroSoundPlayer {
+              suspend fun playGentleWelcomeChime(context: Context, soundEnabled: Boolean) {
+                  if (!soundEnabled) return
+                  val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                  if (audioManager != null && audioManager.ringerMode == AudioManager.RINGER_MODE_SILENT) return
+                  withContext(Dispatchers.Default) {
+                      runCatching {
+                          val sampleRate = 44100
+                          val durationSeconds = 1.35
+                          val numSamples = (sampleRate * durationSeconds).toInt()
+                          val buffer = ShortArray(numSamples)
+                          val notes = listOf(523.25, 659.25, 783.99, 1046.50)
+                          val noteOffsets = listOf(0.0, 0.14, 0.28, 0.44)
+                          for (i in 0 until numSamples) {
+                              val t = i.toDouble() / sampleRate
+                              var v = 0.0
+                              for (n in notes.indices) {
+                                  val dt = t - noteOffsets[n]
+                                  if (dt >= 0.0) v += sin(2.0 * PI * notes[n] * dt) * (exp(-3.4 * dt) * (1.0 - exp(-40.0 * dt))) * 0.18
+                              }
+                              buffer[i] = (v.coerceIn(-0.9, 0.9) * Short.MAX_VALUE).toInt().toShort()
+                          }
+                          val track = AudioTrack.Builder()
+                              .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                              .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(sampleRate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                              .setBufferSizeInBytes(buffer.size * 2)
+                              .setTransferMode(AudioTrack.MODE_STATIC)
+                              .build()
+                          track.write(buffer, 0, buffer.size)
+                          track.play()
+                          Thread.sleep((durationSeconds * 1000).toLong())
+                          track.stop()
+                          track.release()
+                      }
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/ahyabmoney/app/data/local/entity/Entities.kt
+          package com.ahyabmoney.app.data.local.entity
+
+          import androidx.room.*
+          import com.ahyabmoney.app.core.config.AppConfig
+          import java.util.UUID
+
+          @Entity(tableName = "accounts", indices = [Index(value = ["username"], unique = true)])
+          data class AccountEntity(
+              @PrimaryKey val id: String = UUID.randomUUID().toString(),
+              val username: String, val passwordHash: String, val passwordSalt: String, val displayName: String,
+              val avatarInternalPath: String? = null, val logoKey: String = "CROWN_GOLD", val themeId: String = "BLACK_GOLD",
+              val customPrimaryColorHex: String? = null, val customAccentColorHex: String? = null, val customBackgroundColorHex: String? = null,
+              val cardOrderJson: String = "[]", val sypPerUsd: String = AppConfig.DEFAULT_SYP_PER_USD, val sypPerEur: String = AppConfig.DEFAULT_SYP_PER_EUR,
+              val preferredDisplayCurrency: String = "SYP", val failedLoginAttempts: Int = 0, val lockoutUntilMillis: Long = 0L,
+              val autoLogoutMinutes: Int = AppConfig.DEFAULT_AUTO_LOGOUT_MINUTES, val soundEnabled: Boolean = true,
+              val createdAt: Long = System.currentTimeMillis(), val updatedAt: Long = System.currentTimeMillis(), val isSynced: Boolean = false
+          )
+
+          @Entity(tableName = "exchange_rate_history", foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], ForeignKey.CASCADE)], indices = [Index("accountId")])
+          data class ExchangeRateHistoryEntity(
+              @PrimaryKey val id: String = UUID.randomUUID().toString(),
+              val accountId: String, val sypPerUsd: String, val sypPerEur: String, val note: String = "", val changedAt: Long = System.currentTimeMillis()
+          )
+
+          @Entity(tableName = "wallets", foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], ForeignKey.CASCADE)], indices = [Index("accountId")])
+          data class WalletEntity(
+              @PrimaryKey val id: String = UUID.randomUUID().toString(),
+              val accountId: String, val name: String, val walletType: String, val iconKey: String, val currencyCode: String,
+              val balanceText: String = "0", val colorHex: String = "#D4AF37", val sortOrder: Int = 0, val isArchived: Boolean = false,
+              val createdAt: Long = System.currentTimeMillis(), val updatedAt: Long = System.currentTimeMillis()
+          )
+
+          @Entity(tableName = "wallet_transfers", foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], ForeignKey.CASCADE)], indices = [Index("accountId"), Index("fromWalletId"), Index("toWalletId")])
+          data class WalletTransferEntity(
+              @PrimaryKey val id: String = UUID.randomUUID().toString(),
+              val accountId: String, val fromWalletId: String, val toWalletId: String, val fromAmountText: String, val fromCurrency: String,
+              val toAmountText: String, val toCurrency: String, val sypPerUsdAtTime: String, val sypPerEurAtTime: String, val note: String = "",
+              val transferredAt: Long = System.currentTimeMillis(), val isDeleted: Boolean = false, val deletedAt: Long? = null
+          )
+
+          @Entity(tableName = "categories", foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], ForeignKey.CASCADE)], indices = [Index("accountId")])
+          data class CategoryEntity(
+              @PrimaryKey val id: String = UUID.randomUUID().toString(),
+              val accountId: String, val name: String, val type: String, val iconKey: String, val colorHex: String, val isDefault: Boolean = false, val sortOrder: Int = 0
+          )
+
+          @Entity(tableName = "transactions", foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], ForeignKey.CASCADE)], indices = [Index("accountId"), Index("walletId"), Index("categoryId"), Index("occurredAt")])
+          data class TransactionEntity(
+              @PrimaryKey val id: String = UUID.randomUUID().toString(),
+              val accountId: String, val walletId: String, val categoryId: String, val type: String, val amountText: String, val currencyCode: String,
+              val sypPerUsdAtTime: String, val sypPerEurAtTime: String, val amountInSypText: String, val title: String = "", val note: String = "",
+              val attachmentId: String? = null, val occurredAt: Long = System.currentTimeMillis(), val createdAt: Long = System.currentTimeMillis(),
+              val updatedAt: Long = System.currentTimeMillis(), val isDeleted: Boolean = false, val deletedAt: Long? = null, val isSynced: Boolean = false
+          )
+
+          @Entity(tableName = "scheduled_transactions", foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], ForeignKey.CASCADE)], indices = [Index("accountId"), Index("scheduledFor")])
+          data class ScheduledTransactionEntity(
+              @PrimaryKey val id: String = UUID.randomUUID().toString(),
+              val accountId: String, val walletId: String, val categoryId: String, val type: String, val amountText: String, val currencyCode: String,
+              val title: String, val note: String = "", val scheduledFor: Long, val recurrence: String = "NONE", val status: String = "PENDING", val createdAt: Long = System.currentTimeMillis()
+          )
+
+          @Entity(tableName = "cash_denominations", foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], ForeignKey.CASCADE)], indices = [Index("accountId")])
+          data class CashDenominationEntity(
+              @PrimaryKey val id: String = UUID.randomUUID().toString(),
+              val accountId: String, val currencyCode: String, val denominationValueText: String, val count: Int, val label: String = "", val updatedAt: Long = System.currentTimeMillis()
+          )
+
+          @Entity(tableName = "savings_goals", foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], ForeignKey.CASCADE)], indices = [Index("accountId")])
+          data class SavingsGoalEntity(
+              @PrimaryKey val id: String = UUID.randomUUID().toString(),
+              val accountId: String, val name: String, val targetAmountText: String, val savedAmountText: String = "0", val currencyCode: String,
+              val startDate: Long = System.currentTimeMillis(), val deadlineDate: Long, val imageAttachmentId: String? = null, val iconKey: String = "STAR",
+              val isCompleted: Boolean = false, val createdAt: Long = System.currentTimeMillis(), val updatedAt: Long = System.currentTimeMillis()
+          )
+
+          @Entity(tableName = "planned_events", foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], ForeignKey.CASCADE)], indices = [Index("accountId")])
+          data class PlannedEventEntity(
+              @PrimaryKey val id: String = UUID.randomUUID().toString(),
+              val accountId: String, val name: String, val eventCategory: String, val targetAmountText: String, val savedAmountText: String = "0",
+              val currencyCode: String, val eventDate: Long, val note: String = "", val isCompleted: Boolean = false, val createdAt: Long = System.currentTimeMillis()
+          )
+
+          @Entity(tableName = "challenges", foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], ForeignKey.CASCADE)], indices = [Index("accountId")])
+          data class ChallengeEntity(
+              @PrimaryKey val id: String = UUID.randomUUID().toString(),
+              val accountId: String, val code: String, val title: String, val description: String, val challengeType: String,
+              val targetValueText: String, val currentValueText: String = "0", val currencyCode: String = "SYP", val rewardBadgeName: String,
+              val rewardPoints: Int = 100, val startDate: Long = System.currentTimeMillis(), val endDate: Long, val status: String = "ACTIVE"
+          )
+
+          @Entity(tableName = "debts", foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], ForeignKey.CASCADE)], indices = [Index("accountId")])
+          data class DebtEntity(
+              @PrimaryKey val id: String = UUID.randomUUID().toString(),
+              val accountId: String, val personOrEntity: String, val direction: String, val totalAmountText: String, val paidAmountText: String = "0",
+              val currencyCode: String, val createdDate: Long = System.currentTimeMillis(), val dueDate: Long, val hasInstallments: Boolean = false,
+              val installmentCount: Int = 0, val note: String = "", val isSettled: Boolean = false, val isDeleted: Boolean = false, val deletedAt: Long? = null
+          )
+
+          @Entity(tableName = "debt_payments", foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], ForeignKey.CASCADE), ForeignKey(DebtEntity::class, ["id"], ["debtId"], ForeignKey.CASCADE)], indices = [Index("accountId"), Index("debtId")])
+          data class DebtPaymentEntity(
+              @PrimaryKey val id: String = UUID.randomUUID().toString(),
+              val accountId: String, val debtId: String, val walletId: String?, val amountText: String, val currencyCode: String,
+              val sypPerUsdAtTime: String, val sypPerEurAtTime: String, val paidAt: Long = System.currentTimeMillis(), val note: String = ""
+          )
+
+          @Entity(tableName = "budgets", foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], ForeignKey.CASCADE)], indices = [Index("accountId"), Index("categoryId")])
+          data class BudgetEntity(
+              @PrimaryKey val id: String = UUID.randomUUID().toString(),
+              val accountId: String, val categoryId: String?, val periodType: String, val limitAmountText: String, val currencyCode: String,
+              val alertThresholdPercent: Int = 80, val periodKey: String, val isActive: Boolean = true
+          )
+
+          @Entity(tableName = "assets", foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], ForeignKey.CASCADE)], indices = [Index("accountId")])
+          data class AssetEntity(
+              @PrimaryKey val id: String = UUID.randomUUID().toString(),
+              val accountId: String, val name: String, val assetType: String, val currentValueText: String, val currencyCode: String,
+              val recordedAt: Long = System.currentTimeMillis(), val note: String = "", val imageAttachmentId: String? = null, val isDeleted: Boolean = false, val deletedAt: Long? = null
+          )
+
+          @Entity(tableName = "attachments", foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], ForeignKey.CASCADE)], indices = [Index("accountId")])
+          data class AttachmentEntity(
+              @PrimaryKey val id: String = UUID.randomUUID().toString(),
+              val accountId: String, val fileName: String, val internalRelativePath: String, val mimeType: String = "image/jpeg", val categoryTag: String,
+              val ocrRawText: String? = null, val ocrSuggestedAmount: String? = null, val ocrSuggestedDateMillis: Long? = null,
+              val linkedEntityType: String? = null, val linkedEntityId: String? = null, val createdAt: Long = System.currentTimeMillis(),
+              val isDeleted: Boolean = false, val deletedAt: Long? = null
+          )
+
+          @Entity(tableName = "weekly_report_archives", foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], ForeignKey.CASCADE)], indices = [Index("accountId")])
+          data class WeeklyReportArchiveEntity(
+              @PrimaryKey val id: String = UUID.randomUUID().toString(),
+              val accountId: String, val reportType: String, val title: String, val periodStartMillis: Long, val periodEndMillis: Long,
+              val imageInternalPath: String, val resolutionTag: String, val summaryJson: String, val createdAt: Long = System.currentTimeMillis()
+          )
+
+          @Entity(tableName = "activity_logs", foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], ForeignKey.CASCADE)], indices = [Index("accountId"), Index("createdAt")])
+          data class ActivityLogEntity(
+              @PrimaryKey val id: String = UUID.randomUUID().toString(),
+              val accountId: String, val actionType: String, val entityType: String, val entityId: String, val description: String, val createdAt: Long = System.currentTimeMillis()
+          )
+
+          @Entity(tableName = "app_notifications", foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], ForeignKey.CASCADE)], indices = [Index("accountId"), Index("createdAt")])
+          data class AppNotificationEntity(
+              @PrimaryKey val id: String = UUID.randomUUID().toString(),
+              val accountId: String, val category: String, val title: String, val message: String, val soundProfile: String = "IMPORTANT",
+              val styleTag: String = "GOLD", val isRead: Boolean = false, val createdAt: Long = System.currentTimeMillis()
+          )
+
+          @Entity(tableName = "sync_queue", foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], ForeignKey.CASCADE)], indices = [Index("accountId")])
+          data class SyncQueueEntity(
+              @PrimaryKey val id: String = UUID.randomUUID().toString(),
+              val accountId: String, val tableName: String, val recordId: String, val operation: String, val payloadJson: String,
+              val updatedAt: Long = System.currentTimeMillis(), val retryCount: Int = 0
+          )
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/ahyabmoney/app/data/local/dao/CoreDaos.kt
+          package com.ahyabmoney.app.data.local.dao
+
+          import androidx.room.*
+          import com.ahyabmoney.app.data.local.entity.*
+          import kotlinx.coroutines.flow.Flow
+
+          @Dao
+          interface AccountDao {
+              @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertAccount(account: AccountEntity)
+              @Update suspend fun updateAccount(account: AccountEntity)
+              @Query("SELECT * FROM accounts ORDER BY updatedAt DESC") fun observeAllAccounts(): Flow<List<AccountEntity>>
+              @Query("SELECT * FROM accounts WHERE id = :accountId LIMIT 1") fun observeAccountById(accountId: String): Flow<AccountEntity?>
+              @Query("SELECT * FROM accounts WHERE id = :accountId LIMIT 1") suspend fun getAccountById(accountId: String): AccountEntity?
+              @Query("SELECT * FROM accounts WHERE username = :username LIMIT 1") suspend fun getAccountByUsername(username: String): AccountEntity?
+              @Query("UPDATE accounts SET failedLoginAttempts = :attempts, lockoutUntilMillis = :lockoutUntil WHERE id = :accountId")
+              suspend fun updateLoginLockState(accountId: String, attempts: Int, lockoutUntil: Long)
+          }
+
+          @Dao
+          interface ExchangeRateDao {
+              @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertRateHistory(item: ExchangeRateHistoryEntity)
+          }
+
+          @Dao
+          interface CategoryDao {
+              @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAll(categories: List<CategoryEntity>)
+          }
+
+          @Dao
+          interface WalletDao {
+              @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(wallet: WalletEntity)
+          }
+
+          @Dao
+          interface ActivityLogDao {
+              @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(log: ActivityLogEntity)
+          }
+
+          @Dao
+          interface NotificationDao {
+              @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(notification: AppNotificationEntity)
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/ahyabmoney/app/data/local/AhyabMoneyDatabase.kt
+          package com.ahyabmoney.app.data.local
+
+          import android.content.Context
+          import androidx.room.Database
+          import androidx.room.Room
+          import androidx.room.RoomDatabase
+          import com.ahyabmoney.app.data.local.dao.*
+          import com.ahyabmoney.app.data.local.entity.*
+
+          @Database(
+              entities = [
+                  AccountEntity::class, ExchangeRateHistoryEntity::class, WalletEntity::class, WalletTransferEntity::class,
+                  CategoryEntity::class, TransactionEntity::class, ScheduledTransactionEntity::class, CashDenominationEntity::class,
+                  SavingsGoalEntity::class, PlannedEventEntity::class, ChallengeEntity::class, DebtEntity::class,
+                  DebtPaymentEntity::class, BudgetEntity::class, AssetEntity::class, AttachmentEntity::class,
+                  WeeklyReportArchiveEntity::class, ActivityLogEntity::class, AppNotificationEntity::class, SyncQueueEntity::class
+              ],
+              version = 1, exportSchema = true
+          )
+          abstract class AhyabMoneyDatabase : RoomDatabase() {
+              abstract fun accountDao(): AccountDao
+              abstract fun exchangeRateDao(): ExchangeRateDao
+              abstract fun categoryDao(): CategoryDao
+              abstract fun walletDao(): WalletDao
+              abstract fun activityLogDao(): ActivityLogDao
+              abstract fun notificationDao(): NotificationDao
+
+              companion object {
+                  @Volatile private var INSTANCE: AhyabMoneyDatabase? = null
+                  fun getInstance(context: Context): AhyabMoneyDatabase =
+                      INSTANCE ?: synchronized(this) {
+                          INSTANCE ?: Room.databaseBuilder(context.applicationContext, AhyabMoneyDatabase::class.java, "ahyab_money_secure.db")
+                              .fallbackToDestructiveMigration().build().also { INSTANCE = it }
+                      }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/ahyabmoney/app/data/local/SessionPreferences.kt
+          package com.ahyabmoney.app.data.local
+
+          import android.content.Context
+          import androidx.datastore.preferences.core.*
+          import androidx.datastore.preferences.preferencesDataStore
+          import kotlinx.coroutines.flow.Flow
+          import kotlinx.coroutines.flow.map
+
+          private val Context.sessionDataStore by preferencesDataStore(name = "ahyab_money_session")
+
+          class SessionPreferences(private val context: Context) {
+              private object Keys {
+                  val ACTIVE_ACCOUNT_ID = stringPreferencesKey("active_account_id")
+                  val LAST_ACTIVITY_MILLIS = longPreferencesKey("last_activity_millis")
+                  val GLOBAL_SOUND_ENABLED = booleanPreferencesKey("global_sound_enabled")
+              }
+              val activeAccountId: Flow<String?> = context.sessionDataStore.data.map { it[Keys.ACTIVE_ACCOUNT_ID] }
+              val lastActivityMillis: Flow<Long> = context.sessionDataStore.data.map { it[Keys.LAST_ACTIVITY_MILLIS] ?: 0L }
+              val globalSoundEnabled: Flow<Boolean> = context.sessionDataStore.data.map { it[Keys.GLOBAL_SOUND_ENABLED] ?: true }
+
+              suspend fun setActiveAccount(accountId: String?) {
+                  context.sessionDataStore.edit {
+                      if (accountId == null) it.remove(Keys.ACTIVE_ACCOUNT_ID)
+                      else { it[Keys.ACTIVE_ACCOUNT_ID] = accountId; it[Keys.LAST_ACTIVITY_MILLIS] = System.currentTimeMillis() }
+                  }
+              }
+              suspend fun touchActivity() { context.sessionDataStore.edit { it[Keys.LAST_ACTIVITY_MILLIS] = System.currentTimeMillis() } }
+              suspend fun setGlobalSoundEnabled(enabled: Boolean) { context.sessionDataStore.edit { it[Keys.GLOBAL_SOUND_ENABLED] = enabled } }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/ahyabmoney/app/data/repository/AccountRepository.kt
+          package com.ahyabmoney.app.data.repository
+
+          import androidx.room.withTransaction
+          import com.ahyabmoney.app.core.config.AppConfig
+          import com.ahyabmoney.app.core.security.SecurityManager
+          import com.ahyabmoney.app.data.local.AhyabMoneyDatabase
+          import com.ahyabmoney.app.data.local.SessionPreferences
+          import com.ahyabmoney.app.data.local.entity.*
+          import kotlinx.coroutines.flow.Flow
+
+          sealed interface AuthResult {
+              data class Success(val account: AccountEntity) : AuthResult
+              data class Error(val message: String, val lockoutRemainingSeconds: Long = 0L) : AuthResult
+          }
+
+          class AccountRepository(private val db: AhyabMoneyDatabase, private val sessionPreferences: SessionPreferences) {
+              private val accountDao = db.accountDao()
+              val activeAccountId: Flow<String?> = sessionPreferences.activeAccountId
+              val globalSoundEnabled: Flow<Boolean> = sessionPreferences.globalSoundEnabled
+
+              fun observeAllAccounts(): Flow<List<AccountEntity>> = accountDao.observeAllAccounts()
+              fun observeAccount(accountId: String): Flow<AccountEntity?> = accountDao.observeAccountById(accountId)
+
+              suspend fun registerAccount(username: String, password: String, displayName: String, logoKey: String, themeId: String, avatarInternalPath: String?): AuthResult {
+                  val cleanUsername = username.trim()
+                  SecurityManager.validateUsername(cleanUsername).let { if (!it.isValid) return AuthResult.Error(it.errorMessage!!) }
+                  SecurityManager.validatePassword(password).let { if (!it.isValid) return AuthResult.Error(it.errorMessage!!) }
+                  if (accountDao.getAccountByUsername(cleanUsername) != null) return AuthResult.Error("اسم المستخدم مسجل مسبقاً")
+                  val hashed = SecurityManager.hashPassword(password)
+                  val newAccount = AccountEntity(
+                      username = cleanUsername, passwordHash = hashed.hashBase64, passwordSalt = hashed.saltBase64,
+                      displayName = displayName.trim().ifEmpty { cleanUsername }, avatarInternalPath = avatarInternalPath,
+                      logoKey = logoKey, themeId = themeId
+                  )
+                  db.withTransaction {
+                      accountDao.insertAccount(newAccount)
+                      val aid = newAccount.id
+                      db.walletDao().insert(WalletEntity(accountId = aid, name = "المحفظة النقدية الرئيسية", walletType = "CASH", iconKey = "WALLET", currencyCode = "SYP"))
+                      db.exchangeRateDao().insertRateHistory(ExchangeRateHistoryEntity(accountId = aid, sypPerUsd = newAccount.sypPerUsd, sypPerEur = newAccount.sypPerEur, note = "الأسعار المبدئية"))
+                      val defaults = listOf(
+                          CategoryEntity(accountId = aid, name = "راتب", type = "INCOME", iconKey = "WORK", colorHex = "#10B981", isDefault = true, sortOrder = 0),
+                          CategoryEntity(accountId = aid, name = "هدية", type = "INCOME", iconKey = "GIFT", colorHex = "#F59E0B", isDefault = true, sortOrder = 1),
+                          CategoryEntity(accountId = aid, name = "عمل إضافي", type = "INCOME", iconKey = "BOLT", colorHex = "#3B82F6", isDefault = true, sortOrder = 2),
+                          CategoryEntity(accountId = aid, name = "مصادر أخرى", type = "INCOME", iconKey = "MORE", colorHex = "#8B5CF6", isDefault = true, sortOrder = 3),
+                          CategoryEntity(accountId = aid, name = "الطعام", type = "EXPENSE", iconKey = "FOOD", colorHex = "#EF4444", isDefault = true, sortOrder = 0),
+                          CategoryEntity(accountId = aid, name = "المواصلات", type = "EXPENSE", iconKey = "CAR", colorHex = "#F97316", isDefault = true, sortOrder = 1),
+                          CategoryEntity(accountId = aid, name = "الملابس", type = "EXPENSE", iconKey = "SHIRT", colorHex = "#EC4899", isDefault = true, sortOrder = 2),
+                          CategoryEntity(accountId = aid, name = "الصحة", type = "EXPENSE", iconKey = "HEART", colorHex = "#14B8A6", isDefault = true, sortOrder = 3),
+                          CategoryEntity(accountId = aid, name = "الدراسة", type = "EXPENSE", iconKey = "BOOK", colorHex = "#6366F1", isDefault = true, sortOrder = 4),
+                          CategoryEntity(accountId = aid, name = "الترفيه", type = "EXPENSE", iconKey = "GAME", colorHex = "#A855F7", isDefault = true, sortOrder = 5),
+                          CategoryEntity(accountId = aid, name = "الاتصالات", type = "EXPENSE", iconKey = "PHONE", colorHex = "#06B6D4", isDefault = true, sortOrder = 6),
+                          CategoryEntity(accountId = aid, name = "المشتريات", type = "EXPENSE", iconKey = "CART", colorHex = "#EAB308", isDefault = true, sortOrder = 7),
+                          CategoryEntity(accountId = aid, name = "أخرى", type = "EXPENSE", iconKey = "TAG", colorHex = "#64748B", isDefault = true, sortOrder = 8)
+                      )
+                      db.categoryDao().insertAll(defaults)
+                      db.activityLogDao().insert(ActivityLogEntity(accountId = aid, actionType = "SECURITY", entityType = "ACCOUNT", entityId = aid, description = "إنشاء حساب مستقل باسم $cleanUsername"))
+                      db.notificationDao().insert(AppNotificationEntity(accountId = aid, category = "SECURITY", title = "مرحباً بك في AHYAB_MONEY", message = "تم إنشاء حسابك المستقل وتأمينه بنجاح."))
+                  }
+                  sessionPreferences.setActiveAccount(newAccount.id)
+                  return AuthResult.Success(newAccount)
+              }
+
+              suspend fun login(username: String, password: String): AuthResult {
+                  val cleanUsername = username.trim()
+                  SecurityManager.validateUsername(cleanUsername).let { if (!it.isValid) return AuthResult.Error(it.errorMessage!!) }
+                  SecurityManager.validatePassword(password).let { if (!it.isValid) return AuthResult.Error(it.errorMessage!!) }
+                  val account = accountDao.getAccountByUsername(cleanUsername) ?: return AuthResult.Error("بيانات الدخول غير صحيحة")
+                  val now = System.currentTimeMillis()
+                  if (account.lockoutUntilMillis > now) {
+                      val sec = ((account.lockoutUntilMillis - now) / 1000L).coerceAtLeast(1L)
+                      return AuthResult.Error("الحساب مقفل مؤقتاً. حاول بعد $sec ثانية.", sec)
+                  }
+                  if (!SecurityManager.verifyPassword(password, account.passwordHash, account.passwordSalt)) {
+                      val attempts = account.failedLoginAttempts + 1
+                      val dur = SecurityManager.calculateLockoutDurationMillis(attempts)
+                      accountDao.updateLoginLockState(account.id, attempts, if (dur > 0L) now + dur else 0L)
+                      return if (dur > 0L) AuthResult.Error("تم قفل الحساب مؤقتاً لمدة ${dur / 1000L} ثانية.", dur / 1000L)
+                      else AuthResult.Error("كلمة المرور خاطئة. المتبقي: ${AppConfig.MAX_FAILED_LOGIN_ATTEMPTS - attempts}")
+                  }
+                  accountDao.updateLoginLockState(account.id, 0, 0L)
+                  sessionPreferences.setActiveAccount(account.id)
+                  return AuthResult.Success(account)
+              }
+
+              suspend fun logout() = sessionPreferences.setActiveAccount(null)
+              suspend fun touchUserActivity() = sessionPreferences.touchActivity()
+              suspend fun setGlobalSound(enabled: Boolean) = sessionPreferences.setGlobalSoundEnabled(enabled)
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/ahyabmoney/app/ui/theme/AhyabTheme.kt
+          package com.ahyabmoney.app.ui.theme
+
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.border
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.draw.shadow
+          import androidx.compose.ui.graphics.Brush
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.graphics.graphicsLayer
+          import androidx.compose.ui.platform.LocalLayoutDirection
+          import androidx.compose.ui.unit.Dp
+          import androidx.compose.ui.unit.LayoutDirection
+          import androidx.compose.ui.unit.dp
+
+          data class AhyabPalette(
+              val id: String, val arabicName: String, val isDark: Boolean,
+              val backgroundTop: Color, val backgroundBottom: Color, val surfaceCard: Color, val surfaceElevated: Color,
+              val primary: Color, val secondary: Color, val accentGlow: Color, val textPrimary: Color, val textSecondary: Color,
+              val borderGoldOrAccent: Color, val incomeColor: Color = Color(0xFF10B981), val expenseColor: Color = Color(0xFFEF4444)
+          )
+
+          object AhyabThemes {
+              val allThemes = listOf(
+                  AhyabPalette("BLACK_GOLD", "الأسود والذهبي", true, Color(0xFF070709), Color(0xFF13110C), Color(0xFF171512), Color(0xFF221E17), Color(0xFFD4AF37), Color(0xFFF3D578), Color(0x55D4AF37), Color(0xFFFAF6EE), Color(0xFFB8AD96), Color(0x88D4AF37)),
+                  AhyabPalette("NAVY_SILVER", "الكحلي والفضي", true, Color(0xFF060E1F), Color(0xFF0E1D3A), Color(0xFF112244), Color(0xFF19305E), Color(0xFFD0D8E8), Color(0xFF60A5FA), Color(0x5594A3B8), Color(0xFFF8FAFC), Color(0xFF94A3B8), Color(0x88CBD5E1)),
+                  AhyabPalette("ROYAL_PURPLE", "البنفسجي الملكي", true, Color(0xFF0E061A), Color(0xFF1E0B36), Color(0xFF24103F), Color(0xFF331858), Color(0xFFC084FC), Color(0xFFF472B6), Color(0x55A855F7), Color(0xFFFAF5FF), Color(0xFFC4B5FD), Color(0x88C084FC)),
+                  AhyabPalette("EMERALD_GREEN", "الأخضر الزمردي", true, Color(0xFF03140F), Color(0xFF07261C), Color(0xFF0B3024), Color(0xFF124535), Color(0xFF34D399), Color(0xFFD4AF37), Color(0x5510B981), Color(0xFFECFDF5), Color(0xFF86EFAC), Color(0x8834D399)),
+                  AhyabPalette("CRIMSON_BLACK", "الأحمر والأسود", true, Color(0xFF090506), Color(0xFF1D090D), Color(0xFF210B10), Color(0xFF331119), Color(0xFFF43F5E), Color(0xFFFB923C), Color(0x55E11D48), Color(0xFFFFF1F2), Color(0xFFFDA4AF), Color(0x88F43F5E)),
+                  AhyabPalette("WHITE_GOLD", "الأبيض والذهبي", false, Color(0xFFFDFBF7), Color(0xFFF3ECE0), Color(0xFFFFFFFF), Color(0xFFF9F4EA), Color(0xFFB8860B), Color(0xFFD4AF37), Color(0x44D4AF37), Color(0xFF1C1917), Color(0xFF78716C), Color(0x99C9A227)),
+                  AhyabPalette("COSMIC_SPACE", "الثيم الفضائي", true, Color(0xFF030712), Color(0xFF111827), Color(0xFF161E31), Color(0xFF1F2B47), Color(0xFF38BDF8), Color(0xFFA78BFA), Color(0x5538BDF8), Color(0xFFF0F9FF), Color(0xFF7DD3FC), Color(0x8838BDF8)),
+                  AhyabPalette("CINEMATIC_NOIR", "الثيم السينمائي", true, Color(0xFF050814), Color(0xFF0C1226), Color(0xFF121933), Color(0xFF1B2447), Color(0xFFE5B84B), Color(0xFF38BDF8), Color(0x55E5B84B), Color(0xFFF8FAFC), Color(0xFFA8B3CF), Color(0x99E5B84B)),
+                  AhyabPalette("OCEAN_SAPPHIRE", "الياقوتي المحيطي", true, Color(0xFF04141D), Color(0xFF082638), Color(0xFF0D3248), Color(0xFF144563), Color(0xFF22D3EE), Color(0xFF60A5FA), Color(0x5506B6D4), Color(0xFFECFEFF), Color(0xFF67E8F9), Color(0x8822D3EE)),
+                  AhyabPalette("BRONZE_OBSIDIAN", "البرونزي والسبج", true, Color(0xFF0B0908), Color(0xFF1A1410), Color(0xFF231B16), Color(0xFF332720), Color(0xFFCD7F32), Color(0xFFF59E0B), Color(0x55CD7F32), Color(0xFFFFF7ED), Color(0xFFD6B99E), Color(0x88CD7F32)),
+                  AhyabPalette("ROSE_DIAMOND", "الوردي الماسي", true, Color(0xFF160711), Color(0xFF280D1F), Color(0xFF311227), Color(0xFF451A37), Color(0xFFF9A8D4), Color(0xFFFDE68A), Color(0x55F472B6), Color(0xFFFDF2F8), Color(0xFFFBCFE8), Color(0x88F9A8D4)),
+                  AhyabPalette("DESERT_SAND", "الرملي الفاخر", false, Color(0xFFFAF3E8), Color(0xFFEDE0CC), Color(0xFFFFFBF4), Color(0xFFF5EAD8), Color(0xFF9A5B13), Color(0xFF0F766E), Color(0x449A5B13), Color(0xFF291D0E), Color(0xFF6B5335), Color(0x999A5B13))
+              )
+              fun byId(id: String): AhyabPalette = allThemes.firstOrNull { it.id == id } ?: allThemes.first()
+          }
+
+          val LocalAhyabPalette = staticCompositionLocalOf { AhyabThemes.allThemes.first() }
+
+          @Composable
+          fun AhyabMoneyTheme(themeId: String = "BLACK_GOLD", content: @Composable () -> Unit) {
+              val palette = AhyabThemes.byId(themeId)
+              val scheme = if (palette.isDark) darkColorScheme(primary = palette.primary, secondary = palette.secondary, background = palette.backgroundTop, surface = palette.surfaceCard, onPrimary = Color.Black, onBackground = palette.textPrimary, onSurface = palette.textPrimary)
+              else lightColorScheme(primary = palette.primary, secondary = palette.secondary, background = palette.backgroundTop, surface = palette.surfaceCard, onPrimary = Color.White, onBackground = palette.textPrimary, onSurface = palette.textPrimary)
+              CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalAhyabPalette provides palette) {
+                  MaterialTheme(colorScheme = scheme, content = content)
+              }
+          }
+
+          fun Modifier.luxury3DCard(palette: AhyabPalette, cornerRadius: Dp = 20.dp, tiltX: Float = 0f, tiltY: Float = 0f): Modifier {
+              val shape = RoundedCornerShape(cornerRadius)
+              return this
+                  .graphicsLayer { rotationX = tiltX; rotationY = tiltY; cameraDistance = 14f * density }
+                  .shadow(14.dp, shape, ambientColor = palette.accentGlow, spotColor = palette.accentGlow)
+                  .background(Brush.linearGradient(listOf(palette.surfaceElevated, palette.surfaceCard)), shape)
+                  .border(1.dp, Brush.linearGradient(listOf(palette.borderGoldOrAccent, Color.Transparent, palette.borderGoldOrAccent)), shape)
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/ahyabmoney/app/ui/splash/SplashScreen.kt
+          package com.ahyabmoney.app.ui.splash
+
+          import androidx.compose.animation.*
+          import androidx.compose.animation.core.*
+          import androidx.compose.foundation.Canvas
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.shape.CircleShape
+          import androidx.compose.material.icons.Icons
+          import androidx.compose.material.icons.rounded.*
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.draw.alpha
+          import androidx.compose.ui.draw.clip
+          import androidx.compose.ui.geometry.Offset
+          import androidx.compose.ui.graphics.Brush
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.graphics.graphicsLayer
+          import androidx.compose.ui.platform.LocalContext
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import com.ahyabmoney.app.core.audio.IntroSoundPlayer
+          import com.ahyabmoney.app.core.config.AppConfig
+          import com.ahyabmoney.app.ui.theme.LocalAhyabPalette
+          import kotlinx.coroutines.delay
+          import kotlinx.coroutines.launch
+
+          @Composable
+          fun CinematicSplashScreen(soundEnabled: Boolean, onToggleSound: (Boolean) -> Unit, onSplashFinished: () -> Unit) {
+              val palette = LocalAhyabPalette.current
+              val context = LocalContext.current
+              val scope = rememberCoroutineScope()
+              var showWelcome by remember { mutableStateOf(true) }
+              var showLogo by remember { mutableStateOf(false) }
+              val inf = rememberInfiniteTransition(label = "3d")
+              val rotY by inf.animateFloat(-14f, 14f, infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "r")
+              val pulse by inf.animateFloat(0.55f, 1.0f, infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Reverse), label = "p")
+
+              LaunchedEffect(Unit) {
+                  delay(2000L)
+                  showWelcome = false
+                  showLogo = true
+                  val j = scope.launch { IntroSoundPlayer.playGentleWelcomeChime(context, soundEnabled) }
+                  delay(1450L)
+                  j.join()
+                  onSplashFinished()
+              }
+
+              Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(palette.backgroundTop, palette.backgroundBottom)))) {
+                  Canvas(modifier = Modifier.fillMaxSize()) {
+                      drawCircle(Brush.radialGradient(listOf(palette.primary.copy(alpha = 0.35f * pulse), Color.Transparent), Offset(size.width / 2f, size.height / 2f), size.minDimension * 0.65f), size.minDimension * 0.65f, Offset(size.width / 2f, size.height / 2f))
+                  }
+                  IconButton(onClick = { onToggleSound(!soundEnabled) }, modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(16.dp)) {
+                      Icon(if (soundEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, null, tint = palette.primary)
+                  }
+                  Column(modifier = Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                      if (showWelcome) {
+                          Text("مرحباً", color = palette.primary, fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.graphicsLayer { rotationY = rotY; cameraDistance = 12f * density })
+                          Spacer(Modifier.height(12.dp))
+                          Text("إدارتك المالية الفاخرة تبدأ الآن", color = palette.textSecondary, fontSize = 15.sp, modifier = Modifier.alpha(pulse))
+                      }
+                      AnimatedVisibility(visible = showLogo, enter = fadeIn(tween(500)) + scaleIn(tween(500), initialScale = 0.8f)) {
+                          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                              Box(modifier = Modifier.size(116.dp).graphicsLayer { rotationY = rotY; cameraDistance = 12f * density }.clip(CircleShape).background(Brush.linearGradient(listOf(palette.primary, palette.secondary))), contentAlignment = Alignment.Center) {
+                                  Text("A", fontSize = 54.sp, fontWeight = FontWeight.Black, color = Color.Black)
+                              }
+                              Spacer(Modifier.height(20.dp))
+                              Text(AppConfig.APP_NAME, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary, letterSpacing = 3.sp)
+                          }
+                      }
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/ahyabmoney/app/ui/auth/AuthViewModel.kt
+          package com.ahyabmoney.app.ui.auth
+
+          import androidx.lifecycle.*
+          import com.ahyabmoney.app.data.local.entity.AccountEntity
+          import com.ahyabmoney.app.data.repository.AccountRepository
+          import com.ahyabmoney.app.data.repository.AuthResult
+          import kotlinx.coroutines.flow.*
+          import kotlinx.coroutines.launch
+
+          data class AuthUiState(val isLoading: Boolean = false, val isRegisterMode: Boolean = true, val accounts: List<AccountEntity> = emptyList(), val errorMessage: String? = null)
+
+          class AuthViewModel(private val repository: AccountRepository) : ViewModel() {
+              private val _uiState = MutableStateFlow(AuthUiState())
+              val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
+
+              init {
+                  viewModelScope.launch {
+                      repository.observeAllAccounts().collect { list ->
+                          _uiState.update { it.copy(accounts = list, isRegisterMode = if (list.isEmpty()) true else it.isRegisterMode) }
+                      }
+                  }
+              }
+              fun switchMode(registerMode: Boolean) = _uiState.update { it.copy(isRegisterMode = registerMode, errorMessage = null) }
+              fun clearMessages() = _uiState.update { it.copy(errorMessage = null) }
+              fun register(u: String, p: String, name: String, logo: String, theme: String, avatar: String?) = viewModelScope.launch {
+                  _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+                  when (val res = repository.registerAccount(u, p, name, logo, theme, avatar)) {
+                      is AuthResult.Success -> _uiState.update { it.copy(isLoading = false) }
+                      is AuthResult.Error -> _uiState.update { it.copy(isLoading = false, errorMessage = res.message) }
+                  }
+              }
+              fun login(u: String, p: String) = viewModelScope.launch {
+                  _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+                  when (val res = repository.login(u, p)) {
+                      is AuthResult.Success -> _uiState.update { it.copy(isLoading = false) }
+                      is AuthResult.Error -> _uiState.update { it.copy(isLoading = false, errorMessage = res.message) }
+                  }
+              }
+              class Factory(private val repo: AccountRepository) : ViewModelProvider.Factory {
+                  @Suppress("UNCHECKED_CAST") override fun <T : ViewModel> create(modelClass: Class<T>): T = AuthViewModel(repo) as T
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/ahyabmoney/app/ui/auth/AuthScreens.kt
+          package com.ahyabmoney.app.ui.auth
+
+          import android.net.Uri
+          import androidx.activity.compose.rememberLauncherForActivityResult
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.compose.foundation.*
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.lazy.LazyRow
+          import androidx.compose.foundation.lazy.items
+          import androidx.compose.foundation.shape.CircleShape
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.material.icons.Icons
+          import androidx.compose.material.icons.rounded.*
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.draw.clip
+          import androidx.compose.ui.graphics.Brush
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.layout.ContentScale
+          import androidx.compose.ui.platform.LocalContext
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.text.input.PasswordVisualTransformation
+          import androidx.compose.ui.text.input.VisualTransformation
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import coil.compose.AsyncImage
+          import com.ahyabmoney.app.core.config.AppConfig
+          import com.ahyabmoney.app.ui.theme.AhyabThemes
+          import com.ahyabmoney.app.ui.theme.LocalAhyabPalette
+          import com.ahyabmoney.app.ui.theme.luxury3DCard
+          import java.io.File
+          import java.util.UUID
+
+          @Composable
+          fun AuthScreen(viewModel: AuthViewModel, selectedThemeId: String, onPreviewThemeChange: (String) -> Unit) {
+              val state by viewModel.uiState.collectAsState()
+              val palette = LocalAhyabPalette.current
+              val context = LocalContext.current
+              var username by remember { mutableStateOf("") }
+              var password by remember { mutableStateOf("") }
+              var displayName by remember { mutableStateOf("") }
+              var passwordVisible by remember { mutableStateOf(false) }
+              var selectedLogoKey by remember { mutableStateOf("CROWN_GOLD") }
+              var avatarInternalPath by remember { mutableStateOf<String?>(null) }
+
+              val logos = listOf("CROWN_GOLD" to "تاج", "DIAMOND" to "ألماسة", "SHIELD" to "درع", "STAR" to "نجمة", "WALLET" to "محفظة")
+              val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+                  uri?.let {
+                      runCatching {
+                          val dir = File(context.filesDir, "avatars").apply { mkdirs() }
+                          val dest = File(dir, "avatar_${UUID.randomUUID()}.jpg")
+                          context.contentResolver.openInputStream(it)?.use { i -> dest.outputStream().use { o -> i.copyTo(o) } }
+                          avatarInternalPath = dest.absolutePath
+                      }
+                  }
+              }
+
+              Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(palette.backgroundTop, palette.backgroundBottom))).systemBarsPadding()) {
+                  Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                      Spacer(Modifier.height(12.dp))
+                      Text(AppConfig.APP_NAME, color = palette.primary, fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                      Text(if (state.isRegisterMode) "إنشاء حساب مالي مستقل" else "تسجيل الدخول إلى حسابك", color = palette.textSecondary, fontSize = 14.sp)
+                      Spacer(Modifier.height(18.dp))
+
+                      if (state.accounts.isNotEmpty()) {
+                          Row(modifier = Modifier.fillMaxWidth().luxury3DCard(palette, 14.dp).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                              val loginSel = !state.isRegisterMode
+                              Button(onClick = { viewModel.switchMode(false) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(if (loginSel) palette.primary else Color.Transparent, if (loginSel) Color.Black else palette.textPrimary)) { Text("دخول لحساب حالي", fontWeight = FontWeight.Bold) }
+                              Button(onClick = { viewModel.switchMode(true) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(if (!loginSel) palette.primary else Color.Transparent, if (!loginSel) Color.Black else palette.textPrimary)) { Text("حساب جديد", fontWeight = FontWeight.Bold) }
+                          }
+                          Spacer(Modifier.height(16.dp))
+                      }
+
+                      if (!state.isRegisterMode && state.accounts.isNotEmpty()) {
+                          LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                              items(state.accounts) { acc ->
+                                  val sel = username == acc.username
+                                  Column(modifier = Modifier.width(105.dp).luxury3DCard(palette, 16.dp).border(if (sel) 2.dp else 0.dp, if (sel) palette.primary else Color.Transparent, RoundedCornerShape(16.dp)).clickable { username = acc.username; onPreviewThemeChange(acc.themeId) }.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                      Box(modifier = Modifier.size(44.dp).clip(CircleShape).background(palette.primary.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+                                          if (acc.avatarInternalPath != null && File(acc.avatarInternalPath).exists()) AsyncImage(File(acc.avatarInternalPath), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                          else Icon(Icons.Rounded.Person, null, tint = palette.primary)
+                                      }
+                                      Spacer(Modifier.height(6.dp))
+                                      Text(acc.displayName, color = palette.textPrimary, fontSize = 12.sp, maxLines = 1)
+                                      Text("@${acc.username}", color = palette.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                  }
+                              }
+                          }
+                          Spacer(Modifier.height(16.dp))
+                      }
+
+                      Column(modifier = Modifier.fillMaxWidth().luxury3DCard(palette, 22.dp, tiltX = 2f).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                          if (state.isRegisterMode) {
+                              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                  Box(modifier = Modifier.size(64.dp).clip(CircleShape).background(palette.primary.copy(alpha = 0.16f)).border(1.5.dp, palette.primary, CircleShape).clickable { picker.launch("image/*") }, contentAlignment = Alignment.Center) {
+                                      if (avatarInternalPath != null) AsyncImage(File(avatarInternalPath!!), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                      else Icon(Icons.Rounded.AddAPhoto, null, tint = palette.primary)
+                                  }
+                                  Column {
+                                      Text("صورة شخصية (اختياري)", color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                                      Text("تُحفظ داخل مساحة التطبيق فقط", color = palette.textSecondary, fontSize = 11.sp)
+                                  }
+                              }
+                              OutlinedTextField(value = displayName, onValueChange = { displayName = it }, label = { Text("الاسم الظاهر (اختياري)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                          }
+                          OutlinedTextField(
+                              value = username, onValueChange = { if (it.length <= AppConfig.EXACT_USERNAME_LENGTH) { username = it; viewModel.clearMessages() } },
+                              label = { Text("اسم المستخدم (${AppConfig.EXACT_USERNAME_LENGTH} أحرف بالضبط)") },
+                              supportingText = { Text("${username.trim().length} / ${AppConfig.EXACT_USERNAME_LENGTH}") },
+                              singleLine = true, modifier = Modifier.fillMaxWidth(), leadingIcon = { Icon(Icons.Rounded.AccountCircle, null, tint = palette.primary) }
+                          )
+                          OutlinedTextField(
+                              value = password, onValueChange = { if (it.length <= AppConfig.EXACT_PASSWORD_LENGTH) { password = it; viewModel.clearMessages() } },
+                              label = { Text("كلمة المرور (${AppConfig.EXACT_PASSWORD_LENGTH} أحرف بالضبط)") },
+                              supportingText = { Text("${password.length} / ${AppConfig.EXACT_PASSWORD_LENGTH} • مشفرة بـ Hash + Salt") },
+                              singleLine = true, visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                              trailingIcon = { IconButton(onClick = { passwordVisible = !passwordVisible }) { Icon(if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, null) } },
+                              leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = palette.primary) }, modifier = Modifier.fillMaxWidth()
+                          )
+                          if (state.isRegisterMode) {
+                              LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                  items(logos) { (k, l) -> FilterChip(selected = selectedLogoKey == k, onClick = { selectedLogoKey = k }, label = { Text(l) }) }
+                              }
+                              LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                  items(AhyabThemes.allThemes) { t ->
+                                      val sel = selectedThemeId == t.id
+                                      Row(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(t.surfaceElevated).border(if (sel) 2.dp else 1.dp, if (sel) t.primary else t.borderGoldOrAccent, RoundedCornerShape(12.dp)).clickable { onPreviewThemeChange(t.id) }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                          Box(modifier = Modifier.size(14.dp).clip(CircleShape).background(t.primary))
+                                          Text(t.arabicName, color = t.textPrimary, fontSize = 12.sp)
+                                      }
+                                  }
+                              }
+                          }
+                          state.errorMessage?.let { Text(it, color = palette.expenseColor, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                          Button(
+                              onClick = { if (state.isRegisterMode) viewModel.register(username, password, displayName, selectedLogoKey, selectedThemeId, avatarInternalPath) else viewModel.login(username, password) },
+                              enabled = !state.isLoading, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp),
+                              colors = ButtonDefaults.buttonColors(palette.primary, if (palette.isDark) Color.Black else Color.White)
+                          ) {
+                              if (state.isLoading) CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                              else Text(if (state.isRegisterMode) "إنشاء الحساب والدخول" else "تسجيل الدخول الآمن", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                          }
+                      }
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/ahyabmoney/app/AhyabMoneyApplication.kt
+          package com.ahyabmoney.app
+
+          import android.app.Application
+          import com.ahyabmoney.app.data.local.AhyabMoneyDatabase
+          import com.ahyabmoney.app.data.local.SessionPreferences
+          import com.ahyabmoney.app.data.repository.AccountRepository
+
+          class AppContainer(application: Application) {
+              val database: AhyabMoneyDatabase by lazy { AhyabMoneyDatabase.getInstance(application) }
+              val sessionPreferences: SessionPreferences by lazy { SessionPreferences(application) }
+              val accountRepository: AccountRepository by lazy { AccountRepository(database, sessionPreferences) }
+          }
+
+          class AhyabMoneyApplication : Application() {
+              lateinit var container: AppContainer private set
+              override fun onCreate() { super.onCreate(); container = AppContainer(this) }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/ahyabmoney/app/MainActivity.kt
+          package com.ahyabmoney.app
+
+          import android.os.Bundle
+          import androidx.activity.ComponentActivity
+          import androidx.activity.compose.setContent
+          import androidx.activity.enableEdgeToEdge
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.graphics.Brush
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import androidx.lifecycle.lifecycleScope
+          import androidx.lifecycle.viewmodel.compose.viewModel
+          import com.ahyabmoney.app.ui.auth.AuthScreen
+          import com.ahyabmoney.app.ui.auth.AuthViewModel
+          import com.ahyabmoney.app.ui.splash.CinematicSplashScreen
+          import com.ahyabmoney.app.ui.theme.AhyabMoneyTheme
+          import com.ahyabmoney.app.ui.theme.LocalAhyabPalette
+          import com.ahyabmoney.app.ui.theme.luxury3DCard
+          import kotlinx.coroutines.delay
+          import kotlinx.coroutines.flow.first
+          import kotlinx.coroutines.flow.flowOf
+          import kotlinx.coroutines.launch
+
+          class MainActivity : ComponentActivity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  enableEdgeToEdge()
+                  val appContainer = (application as AhyabMoneyApplication).container
+
+                  lifecycleScope.launch {
+                      while (true) {
+                          delay(15_000L)
+                          val activeId = appContainer.sessionPreferences.activeAccountId.first()
+                          if (activeId != null) {
+                              val account = appContainer.database.accountDao().getAccountById(activeId)
+                              val lastTouch = appContainer.sessionPreferences.lastActivityMillis.first()
+                              val timeoutMillis = (account?.autoLogoutMinutes ?: 10) * 60_000L
+                              if (lastTouch > 0L && System.currentTimeMillis() - lastTouch >= timeoutMillis) {
+                                  appContainer.accountRepository.logout()
+                              }
+                          }
+                      }
+                  }
+
+                  setContent {
+                      val activeAccountId by appContainer.accountRepository.activeAccountId.collectAsState(initial = null)
+                      val activeAccount by remember(activeAccountId) {
+                          if (activeAccountId != null) appContainer.accountRepository.observeAccount(activeAccountId!!) else flowOf(null)
+                      }.collectAsState(initial = null)
+                      val globalSound by appContainer.accountRepository.globalSoundEnabled.collectAsState(initial = true)
+                      var previewThemeId by remember { mutableStateOf("BLACK_GOLD") }
+                      var splashDone by remember { mutableStateOf(false) }
+
+                      AhyabMoneyTheme(themeId = activeAccount?.themeId ?: previewThemeId) {
+                          if (!splashDone) {
+                              CinematicSplashScreen(
+                                  soundEnabled = activeAccount?.soundEnabled ?: globalSound,
+                                  onToggleSound = { lifecycleScope.launch { appContainer.accountRepository.setGlobalSound(it) } },
+                                  onSplashFinished = { splashDone = true }
+                              )
+                          } else if (activeAccount == null) {
+                              val vm: AuthViewModel = viewModel(factory = AuthViewModel.Factory(appContainer.accountRepository))
+                              AuthScreen(vm, previewThemeId) { previewThemeId = it }
+                          } else {
+                              val p = LocalAhyabPalette.current
+                              Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(p.backgroundTop, p.backgroundBottom))).padding(24.dp), contentAlignment = Alignment.Center) {
+                                  Column(modifier = Modifier.fillMaxWidth().luxury3DCard(p).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                      Text("مرحباً ${activeAccount!!.displayName}", color = p.primary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                      Text("تم تفعيل حساب AHYAB_MONEY: @${activeAccount!!.username}", color = p.textSecondary, fontSize = 14.sp)
+                                      Text("المرحلة 1 تعمل فعلياً. أخبرني عندما يخرج ملف APK لننتقل للمرحلة 2.", color = p.textPrimary, fontSize = 13.sp)
+                                      Button(onClick = { lifecycleScope.launch { appContainer.accountRepository.logout() } }) { Text("تسجيل الخروج الآمن") }
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+
+              override fun onUserInteraction() {
+                  super.onUserInteraction()
+                  lifecycleScope.launch { (application as AhyabMoneyApplication).container.accountRepository.touchUserActivity() }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/test/java/com/ahyabmoney/app/MoneyMathAndSecurityTest.kt
+          package com.ahyabmoney.app
+
+          import com.ahyabmoney.app.core.money.*
+          import com.ahyabmoney.app.core.security.SecurityManager
+          import org.junit.Assert.*
+          import org.junit.Test
+          import java.math.BigDecimal
+
+          class MoneyMathAndSecurityTest {
+              @Test
+              fun currencyAndHistoricalMathTest() {
+                  val oldR = ExchangeRates(BigDecimal("10000"), BigDecimal("11000"))
+                  val newR = ExchangeRates(BigDecimal("14000"), BigDecimal("15000"))
+                  assertEquals(BigDecimal("1400000"), MoneyMath.convert(BigDecimal("100"), Currency.USD, Currency.SYP, newR))
+                  val list = listOf(Triple(BigDecimal("10"), Currency.USD, oldR), Triple(BigDecimal("10"), Currency.USD, newR))
+                  assertEquals(BigDecimal("240000"), MoneyMath.sumInTargetCurrency(list, Currency.SYP, newR))
+              }
+
+              @Test
+              fun accountValidationAndHashTest() {
+                  assertTrue(SecurityManager.validateUsername("Ahyab1").isValid)
+                  assertFalse(SecurityManager.validateUsername("Ahyab").isValid)
+                  assertTrue(SecurityManager.validatePassword("1234").isValid)
+                  assertFalse(SecurityManager.validatePassword("12345").isValid)
+                  val h = SecurityManager.hashPassword("9876")
+                  assertNotEquals("9876", h.hashBase64)
+                  assertTrue(SecurityManager.verifyPassword("9876", h.hashBase64, h.saltBase64))
+                  assertEquals(60_000L, SecurityManager.calculateLockoutDurationMillis(5))
+              }
+          }
+          EOF
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Run Unit Tests
+        run: gradle testDebugUnitTest
+
+      - name: Build Debug APK
+        run: gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AHYAB_MONEY-Stage1-APK
+          path: app/build/outputs/apk/debug/*.apk
